@@ -32,7 +32,11 @@ def _matches_any(chunk: dict, golds: list[dict], check_pages: bool = False) -> b
 
 def _cited_chunks(citations: list[dict], retrieved: list[dict]) -> list[dict]:
     by_id = {c["chunk_id"]: c for c in retrieved}
-    return [by_id[c["chunk_id"]] for c in citations if c["chunk_id"] in by_id]
+    return [
+        c if c.get("passage_text") is not None else by_id[c["chunk_id"]]
+        for c in citations
+        if c["chunk_id"] in by_id
+    ]
 
 
 def run_checks(

@@ -1,0 +1,14 @@
+services:
+  mentor:
+    environment:
+      MENTOR_GPU_LAYERS: "6"
+  ollama:
+    environment:
+      OLLAMA_GPU_OVERHEAD: "2684354560"  # Reserve 2.5 GiB in the GPU scheduler.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

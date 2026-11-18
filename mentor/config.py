@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from os import getenv
 from pathlib import Path
 
 import yaml
@@ -106,6 +107,8 @@ def load_settings(path: Path = DEFAULT_CONFIG) -> Settings:
     with path.open(encoding="utf-8") as f:
         raw = yaml.safe_load(f)
     settings = Settings.model_validate(raw)
+    if ollama_url := getenv("MENTOR_OLLAMA_URL"):
+        settings.ollama.base_url = ollama_url
     settings.root = path.resolve().parent
     return settings
 

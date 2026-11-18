@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 
 import httpx
@@ -102,6 +103,9 @@ class OllamaLLM:
             # num_ctx передаём явно: иначе Ollama молча обрежет контекст.
             "options": {"num_ctx": self.num_ctx, "temperature": self.temperature},
         }
+        gpu_layers = os.getenv("MENTOR_GPU_LAYERS")
+        if gpu_layers is not None:
+            body["options"].update(num_gpu=int(gpu_layers), num_batch=64)
         with _client(self.base_url, self.timeout_s) as c:
             if self._think_supported:
                 r = c.post("/api/chat", json={**body, "think": self.think})

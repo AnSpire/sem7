@@ -10,7 +10,14 @@ import numpy as np
 from mentor.domain import Chunk, ScoredChunk
 
 # Поля манифеста, которые должны совпадать с текущим конфигом (дата и размерность — нет).
-MANIFEST_KEYS_TO_MATCH = ("kb_id", "embed_model", "documents", "chunking", "parsing")
+MANIFEST_KEYS_TO_MATCH = (
+    "index_version",
+    "kb_id",
+    "embed_model",
+    "documents",
+    "chunking",
+    "parsing",
+)
 
 
 class IndexMismatchError(RuntimeError):

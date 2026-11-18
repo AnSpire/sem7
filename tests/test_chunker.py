@@ -1,10 +1,12 @@
 import re
+from unittest.mock import Mock
 
 import pytest
 
 from mentor.adapters.chunker import SectionChunker
 from mentor.config import ChunkingConfig, DocumentSpec
-from mentor.domain import Block
+from mentor.domain import Block, ScoredChunk
+from mentor.services.answer import AnswerService
 
 CFG = ChunkingConfig(max_chars=600, overlap_chars=100, min_chars=150, heading_prefix=True)
 TOLERANCE = CFG.min_chars  # склейка короткого хвоста может немного превысить max_chars
@@ -98,3 +100,30 @@ def test_overlap_between_consecutive_chunks_of_long_section(chunks):
     a, b = sec[0], sec[1]
     head = _flat(b.text)[:50]
     assert head in _flat(a.text), "следующий чанк начинается с перекрытия"
+
+def test_citation_uses_the_page_containing_the_selected_text():
+    blocks = [
+        _b("Пример с предыдущей страницы.", 5, "9.1"),
+        _b("При создании экземпляра вызывается __init__.", 6, "9.1"),
+    ]
+    (chunk,) = SectionChunker(CFG).split(DOC, blocks)
+    assert (chunk.page_from, chunk.page_to) == (5, 6)
+
+    store = Mock()
+    store.search.return_value = [ScoredChunk(chunk=chunk, score=0.9)]
+    embedder = Mock()
+    embedder.embed.return_value = [[1.0]]
+    llm = Mock()
+    llm.chat.return_value = "Метод вызывается при создании экземпляра [2]."
+    service = AnswerService(embedder, store, llm, "test", top_k=1)
+
+    answer = service.ask("Когда вызывается __init__?")
+    context = llm.chat.call_args.args[1]
+    assert "стр. 5\n" + blocks[0].text in context
+    assert "стр. 6\n" + blocks[1].text in context
+    (citation,) = answer.citations
+    assert citation.n == 2
+    assert citation.chunk_id == chunk.chunk_id
+    assert (citation.page_from, citation.page_to) == (6, 6)
+    assert citation.passage_text == blocks[1].text
+    assert answer.invalid_citation_numbers == []

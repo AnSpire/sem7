@@ -9,6 +9,31 @@
 
 ## Установка
 
+### Docker Compose
+
+Из корня проекта выполните:
+
+```bash
+docker compose build mentor
+docker compose up -d --wait ollama
+docker compose exec ollama ollama pull bge-m3
+docker compose exec ollama ollama pull qwen3:8b
+docker compose run --rm mentor doctor
+```
+
+Добавьте PDF по путям из `config.yaml` или укажите свои файлы внутри папки проекта. Затем постройте индекс и задайте вопрос:
+
+```bash
+docker compose run --rm mentor ingest
+docker compose run --rm mentor ask "Что такое множество?"
+```
+
+Compose монтирует корень проекта в `/app`. Изменения Python-кода, `config.yaml` и PDF видны при следующем вызове CLI. После изменения PDF пересоберите индекс командой `ingest`. Индекс и отчёты сохраняются на хосте в `data/` и `runs/`. Зависимости установлены в образе отдельно от `/app`. После обновления `uv.lock` повторите `docker compose build mentor`.
+
+Ollama по умолчанию работает на CPU. Скачанные модели сохраняются в томе `ollama-models`.
+
+### Локальная установка
+
 1. Установите [uv](https://docs.astral.sh/uv/getting-started/installation/):
    - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
    - Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`

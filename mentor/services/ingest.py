@@ -23,6 +23,7 @@ def sha256_file(path: Path) -> str:
 def build_manifest(settings: Settings) -> dict:
     """Параметры индекса: по ним проверяется, что индекс собран из текущих PDF и конфига."""
     return {
+        "index_version": 2,
         "kb_id": settings.knowledge_base.kb_id,
         "embed_model": settings.ollama.embed_model,
         "documents": [

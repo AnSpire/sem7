@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from itertools import groupby
 
 from mentor.config import ChunkingConfig, DocumentSpec
-from mentor.domain import Block, Chunk
+from mentor.domain import Block, Chunk, Passage
 
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…:;])\s+")
 SEP = "\n\n"
@@ -190,4 +190,15 @@ class SectionChunker:
             text=text,
             text_for_embedding=text_for_embedding,
             sections=sections,
+            passages=[
+                Passage(
+                    page=page,
+                    section=section,
+                    section_title=title,
+                    text=SEP.join(u.text for u in group),
+                )
+                for (page, section, title), group in groupby(
+                    units, key=lambda u: (u.page, u.section, u.section_title)
+                )
+            ],
         )

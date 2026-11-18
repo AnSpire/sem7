@@ -38,10 +38,12 @@ def git_sha(root: Path) -> str | None:
         return None
 
 
-def make_run_dir(runs_dir: Path, model: str, mode: str, tag: str | None) -> Path:
+def make_run_dir(
+    runs_dir: Path, model: str, mode: str, tag: str | None, started_at: datetime
+) -> Path:
     name = "_".join(
         p
-        for p in (datetime.now().strftime("%Y%m%d-%H%M"), _slug(model), mode, tag and _slug(tag))
+        for p in (started_at.strftime("%Y%m%d-%H%M"), _slug(model), mode, tag and _slug(tag))
         if p
     )
     run_dir = runs_dir / name

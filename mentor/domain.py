@@ -16,6 +16,13 @@ class Block(BaseModel):
     kind: Literal["text", "code"] = "text"
 
 
+class Passage(BaseModel):
+    page: int
+    section: str | None
+    section_title: str | None
+    text: str
+
+
 class Chunk(BaseModel):
     chunk_id: str
     doc_id: str
@@ -28,6 +35,7 @@ class Chunk(BaseModel):
     text_for_embedding: str
     # Все разделы, чьи блоки попали в чанк (после склейки коротких их может быть несколько).
     sections: list[str] = []
+    passages: list[Passage] = []
 
 
 class ScoredChunk(BaseModel):
@@ -43,6 +51,7 @@ class Citation(BaseModel):
     section: str | None
     page_from: int
     page_to: int
+    passage_text: str | None = None
 
 
 class Answer(BaseModel):

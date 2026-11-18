@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!.python-version
+!pyproject.toml
+!uv.lock
+!config.yaml
+!mentor/
+!mentor/**
+**/__pycache__/

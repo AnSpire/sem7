@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from statistics import mean
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 import httpx
 import typer
@@ -113,7 +114,7 @@ def _require_ollama(s: Settings, models: list[str]) -> None:
 
 def _print_chunks(retrieved: list[ScoredChunk], snippet: int) -> None:
     table = Table(show_lines=True)
-    for col in ("#", "score", "док", "раздел", "стр.", "текст"):
+    for col in ("Ранг", "score", "док", "раздел", "стр.", "текст"):
         table.add_column(col)
     for i, sc in enumerate(retrieved, start=1):
         c = sc.chunk
@@ -276,9 +277,10 @@ def eval_(
         ask_fn = service.ask
         manifest = json.loads((s.index_dir / "manifest.json").read_text(encoding="utf-8"))
 
-    run_dir = make_run_dir(s.runs_dir, s.ollama.llm_model, mode, tag)
+    started_at = datetime.now(ZoneInfo("Asia/Yekaterinburg"))
+    run_dir = make_run_dir(s.runs_dir, s.ollama.llm_model, mode, tag, started_at)
     run_config = {
-        "started_at": datetime.now().isoformat(timespec="seconds"),
+        "started_at": started_at.isoformat(timespec="seconds"),
         "model": s.ollama.llm_model,
         "mode": mode,
         "top_k": s.retrieval.top_k,

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 import time
+from dataclasses import dataclass
 
-from mentor.domain import Answer, Citation, ScoredChunk
+from mentor.domain import Answer, Chunk, Citation, ScoredChunk
 from mentor.ports import LLM, Embedder, VectorStore
 from mentor.prompts import REFUSAL_TEXT, SYSTEM_PROMPT_NO_RAG, SYSTEM_PROMPT_RAG
 
@@ -40,17 +41,39 @@ def format_pages(page_from: int, page_to: int) -> str:
     return str(page_from) if page_from == page_to else f"{page_from}–{page_to}"
 
 
-def build_context(question: str, retrieved: list[ScoredChunk]) -> str:
-    parts = ["Фрагменты материалов курса:", ""]
-    for i, sc in enumerate(retrieved, start=1):
+@dataclass(frozen=True)
+class Source:
+    chunk: Chunk
+    section: str | None
+    section_title: str | None
+    page_from: int
+    page_to: int
+    text: str
+
+
+def citation_sources(retrieved: list[ScoredChunk]) -> list[Source]:
+    sources: list[Source] = []
+    for sc in retrieved:
         c = sc.chunk
-        title = f" «{c.section_title}»" if c.section_title else ""
+        if c.passages:
+            sources.extend(
+                Source(c, p.section, p.section_title, p.page, p.page, p.text)
+                for p in c.passages
+            )
+        else:
+            sources.append(Source(c, c.section, c.section_title, c.page_from, c.page_to, c.text))
+    return sources
+
+
+def build_context(question: str, sources: list[Source]) -> str:
+    parts = ["Фрагменты материалов курса:", ""]
+    for i, source in enumerate(sources, start=1):
+        title = f" «{source.section_title}»" if source.section_title else ""
         parts.append(
-            f"[{i}] {c.doc_title} — раздел {c.section}{title}, "
-            f"стр. {format_pages(c.page_from, c.page_to)}"
+            f"[{i}] {source.chunk.doc_title} — раздел {source.section}{title}, "
+            f"стр. {format_pages(source.page_from, source.page_to)}"
         )
-        parts.append(c.text)
-        parts.append("")
+        parts.extend([source.text, ""])
     parts.append(f"Вопрос студента: {question}")
     return "\n".join(parts)
 
@@ -79,23 +102,25 @@ class AnswerService:
     def ask(self, question: str, top_k: int | None = None) -> Answer:
         started = time.perf_counter()
         retrieved = self.retrieve(question, top_k)
+        sources = citation_sources(retrieved)
         top_score = retrieved[0].score if retrieved else None
 
         if self.min_score is not None and (top_score is None or top_score < self.min_score):
             text = REFUSAL_TEXT
         else:
-            text = self.llm.chat(SYSTEM_PROMPT_RAG, build_context(question, retrieved))
+            text = self.llm.chat(SYSTEM_PROMPT_RAG, build_context(question, sources))
 
-        valid, invalid = parse_citations(text, len(retrieved))
+        valid, invalid = parse_citations(text, len(sources))
         citations = [
             Citation(
                 n=n,
-                chunk_id=retrieved[n - 1].chunk.chunk_id,
-                doc_id=retrieved[n - 1].chunk.doc_id,
-                doc_title=retrieved[n - 1].chunk.doc_title,
-                section=retrieved[n - 1].chunk.section,
-                page_from=retrieved[n - 1].chunk.page_from,
-                page_to=retrieved[n - 1].chunk.page_to,
+                chunk_id=sources[n - 1].chunk.chunk_id,
+                doc_id=sources[n - 1].chunk.doc_id,
+                doc_title=sources[n - 1].chunk.doc_title,
+                section=sources[n - 1].section,
+                page_from=sources[n - 1].page_from,
+                page_to=sources[n - 1].page_to,
+                passage_text=sources[n - 1].text if sources[n - 1].chunk.passages else None,
             )
             for n in valid
         ]
