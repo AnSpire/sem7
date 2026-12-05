@@ -1,4 +1,4 @@
-"""CLI наставника. Здесь же — единственное место сборки адаптеров."""
+"""CLI наставника."""
 
 from __future__ import annotations
 
@@ -15,10 +15,8 @@ from rich.console import Console
 from rich.table import Table
 
 from mentor.adapters.chunker import SectionChunker
-from mentor.adapters.numpy_store import IndexMismatchError, NumpyVectorStore
+from mentor.adapters.numpy_store import IndexMismatchError
 from mentor.adapters.ollama import (
-    OllamaEmbedder,
-    OllamaLLM,
     list_models,
     model_available,
     server_version,
@@ -32,8 +30,9 @@ from mentor.config import (
     load_settings,
 )
 from mentor.domain import Answer, ScoredChunk
+from mentor.runtime import load_answer_service, make_embedder, make_llm, make_store
 from mentor.services.answer import AnswerService, format_pages
-from mentor.services.ingest import IngestService, build_manifest, sha256_file
+from mentor.services.ingest import IngestService, sha256_file
 
 app = typer.Typer(help="ИИ-наставник: пилотный RAG по материалам курса.", no_args_is_help=True)
 console = Console()
@@ -60,35 +59,12 @@ def _settings(
     return s
 
 
-def make_embedder(s: Settings) -> OllamaEmbedder:
-    o = s.ollama
-    return OllamaEmbedder(o.base_url, o.embed_model, o.embed_batch_size, o.timeout_s)
-
-
-def make_llm(s: Settings) -> OllamaLLM:
-    o = s.ollama
-    return OllamaLLM(o.base_url, o.llm_model, o.num_ctx, o.temperature, o.think, o.timeout_s)
-
-
-def make_store(s: Settings) -> NumpyVectorStore:
-    return NumpyVectorStore(s.index_dir, build_manifest(s))
-
-
 def make_answer_service(s: Settings) -> AnswerService:
-    store = make_store(s)
     try:
-        store.load()
+        return load_answer_service(s)
     except IndexMismatchError as e:
         console.print(f"[red]{e}")
         raise typer.Exit(1) from e
-    return AnswerService(
-        embedder=make_embedder(s),
-        store=store,
-        llm=make_llm(s),
-        model_name=s.ollama.llm_model,
-        top_k=s.retrieval.top_k,
-        min_score=s.retrieval.min_score,
-    )
 
 
 def _require_ollama(s: Settings, models: list[str]) -> None:
