@@ -8,3 +8,11 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 *.pdf
+
+*.tmp
+.~lock.*#
+
+/PRESENTATION*.pptx
+/PRESENTATION.md
+/SCENARIO.md
+/TODO.md
